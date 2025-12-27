@@ -236,6 +236,20 @@ export class LanguageTree
     # "block" is TRUE, then block until all child trees are parsed, else do it
     # asynchronously.
     def _OnParseFinish(block: bool): void
+        if this._iquery != null_object
+            var cursor: object<query.QueryCursor> = query.QueryCursor.new(
+                this._iquery, this._tree.root
+            )
+
+            while cursor.NextMatch()
+                var match: query.QueryMatch = cursor.GetMatch()
+
+                if match == null_object
+                    # Match is not allowed
+                    continue
+                endif
+            endwhile
+        endif
     enddef
 endclass
 
