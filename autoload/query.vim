@@ -6,14 +6,14 @@ import autoload "./types.vim" as t
 # NextCapture() is called on the cursor, then the previous query match becomes
 # invalid. Note that this does not check predicates or applies directives
 export class QueryMatch
-    var _match: t.TSQueryMatch
+    const _match: t.TSQueryMatch
 
-    var id: number
-    var pattern_index: number
-    var captures: dict<list<t.TSNode>>
+    const id: number
+    const pattern_index: number
+    const captures: dict<list<t.TSNode>>
 
     # Metadata from directives
-    var metadata: dict<any> = {}
+    final metadata: dict<any> = {}
 
     def new(this._match)
         this.id = this._match.id
@@ -25,14 +25,14 @@ endclass
 # Represents a compiled predicate
 class Predicate
     # Excluding "not-" or "any-" prefixes but including the "?" suffix
-    var name: string
-    var args: tuple<...list<any>> # Tuple of arguments after the predicate name
+    const name: string
+    const args: tuple<...list<any>> # Tuple of arguments after the predicate name
 
-    var not: bool
-    var any: bool
+    const not: bool
+    const any: bool
 
     # Handler function for this predicate
-    var _handler: func
+    const _handler: func: bool
 
     def new(args: list<any>)
         this.name = args[0]
@@ -78,11 +78,11 @@ endclass
 
 # Represents a compiled directive
 class Directive
-    var name: string # Includes the "!" suffix
-    var args: tuple<...list<any>> # Tuple of arguments after the directive name
+    const name: string # Includes the "!" suffix
+    const args: tuple<...list<any>> # Tuple of arguments after the directive name
 
     # Handler function for this directive
-    var _handler: func
+    var _handler: func: void
 
     def new(args: list<any>)
         this.name = args[0]
@@ -91,8 +91,6 @@ class Directive
         # Set the handler function
         if this.name == "set!"
             this._handler = this._DirectiveSet
-        elseif this.name == "offset!"
-            this._handler = this._DirectiveOffset
         endif
     enddef
 
@@ -103,29 +101,35 @@ class Directive
 
     # set! directive handler. Takes a key value pair and adds it to the metadta
     # table of the match.
-    # Usage: set! [key] [value]
+    # Usage:
+    # set! [key] [value]
+    # set! [key]
+    # set! @capture [key] [value]
     def _DirectiveSet(match: object<QueryMatch>): void
-        match.metadata[this.args[0]] = this.args[1]
-    enddef
+        var n: number = len(this.args)
+        if n == 1
+            # If there is no value, assume a boolean value of true
+            match.metadata[this.args[0]] = true
+        elseif n == 2
+            match.metadata[this.args[0]] = this.args[1]
+        else
+            # Create table for capture id if it doesn't exist
+            if !has_key(match.metadata, this.args[0])
+                match.metadata[this.args[0]] = {}
+            endif
 
-    # offset! directive handler. Offsets/changes the range of nodes associated
-    # with a capture..
-    # Usage: offset! @capture
-    def _DirectiveOffset(match: object<QueryMatch>): void
-        if has_key(match.captures, args[0]) && len(match.captures[args[0]]) == 0)
-            return
+            match.metadata[this.args[0]][this.args[1]] = this.args[0]
         endif
-        # TODO: implement
     enddef
 endclass
 
 # Represents a compiled pattern from a Query object. When it is created, it
 # compiles all the predicates/directives within it as well.
 class Pattern
-    var index: number
+    const index: number
 
-    var predicates: list<object<Predicate>> = []
-    var directives: list<object<Directive>> = []
+    final predicates: list<object<Predicate>> = []
+    final directives: list<object<Directive>> = []
 
     def new(this.index, pattern: list<list<any>>)
         for args: list<any> in pattern
@@ -133,10 +137,10 @@ class Pattern
 
             if suffix == "?"
                 # Is a predicate
-                this.predicates += [Predicate.new(args)]
+                this.predicates->add(Predicate.new(args))
             elseif suffix == "!"
                 # Is a directive
-                this.directives += [Directive.new(args)]
+                this.directives->add(Directive.new(args))
             endif
         endfor
     enddef
@@ -155,9 +159,9 @@ endclass
 export class Query
     var query: t.TSQuery
 
-    var _captures: tuple<...list<string>>
+    const _captures: tuple<...list<string>>
     # The pattern index is the index in the list
-    var _patterns: dict<object<Pattern>>
+    const _patterns: dict<object<Pattern>> = {}
 
     def new(language: string, query: string)
         this.query = tsquery_new(language, query)
@@ -204,15 +208,20 @@ export class Query
             directive.Run(match)
         endfor
     enddef
+
+    # Get the name of the given capture id.
+    def GetCapture(id: number): string
+        return this._captures[id]
+    enddef
 endclass
 
 # Represents a cursor for a treesitter query. It automatically applies
 # directives and checks predicates for each match/capture. If a match does not
 # pass the predicates, then it is removed from the cursor.
 export class QueryCursor
-    var _cursor: t.TSQueryCursor
-    var query: object<Query>
-    var _node: t.TSNode
+    const _cursor: t.TSQueryCursor
+    const query: object<Query>
+    const _node: t.TSNode
 
     # May be null if match is not allowed
     var _match: object<QueryMatch>

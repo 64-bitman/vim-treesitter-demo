@@ -9,3 +9,7 @@ export type TSQueryMatch = opaque<TSQueryMatch>
 
 export type TSPoint = tuple<number, number>
 export type TSRange = tuple<TSPoint, number, TSPoint, number>
+export type TSRegion = tuple<...list<TSRange>>
+export type TSMutRegion = list<TSRange>
+
+export type Offset = tuple<tuple<number, number>, tuple<number, number>>
